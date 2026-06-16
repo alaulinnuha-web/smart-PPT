@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart PPT Generator Pro v2</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:Arial,sans-serif; color:#f8fafc; background:radial-gradient(circle at top left,rgba(37,99,235,.38),transparent 34%),radial-gradient(circle at bottom right,rgba(168,85,247,.26),transparent 32%),#06101f; }
+    .container{max-width:1180px;margin:auto;padding:28px 16px}
+    .card{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);border-radius:24px;box-shadow:0 0 38px rgba(96,165,250,.16);backdrop-filter:blur(12px);padding:22px}
+    .header{margin-bottom:18px} h1{font-size:42px;margin:8px 0} h2{margin-top:0}
+    .tag{color:#bfdbfe;font-weight:800}
+    .badge,.warning{display:inline-block;margin-top:8px;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:bold}
+    .badge{border:1px solid rgba(34,197,94,.25);background:rgba(34,197,94,.12);color:#bbf7d0}
+    .warning{border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.12);color:#fde68a}
+    .grid{display:grid;grid-template-columns:380px 1fr;gap:18px}
+    label{display:block;margin:14px 0 7px;color:#cbd5e1;font-size:14px;font-weight:bold}
+    textarea,select{width:100%;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.28);color:white;border-radius:14px;padding:12px;outline:none}
+    textarea{min-height:260px;resize:vertical;line-height:1.5}
+    button{border:0;border-radius:14px;padding:13px 16px;color:white;font-weight:900;cursor:pointer;background:linear-gradient(90deg,#2563eb,#a855f7)}
+    button.secondary{background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.14)}
+    button.danger{background:rgba(239,68,68,.24);border:1px solid rgba(239,68,68,.34)}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    .buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .small{color:#94a3b8;font-size:13px;line-height:1.5}
+    .notice{color:#fde68a;margin-top:12px;min-height:20px}
+    .output{min-height:650px;max-height:760px;overflow-y:auto;white-space:pre-wrap;line-height:1.6;background:rgba(0,0,0,.22);border-radius:18px;border:1px solid rgba(255,255,255,.1);padding:18px}
+    .mode{display:grid;gap:9px;margin-top:10px}
+    .mode label{margin:0;display:flex;align-items:center;gap:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);padding:10px;border-radius:14px;font-weight:normal}
+    .mode input{width:auto}
+    @media(max-width:850px){.grid{grid-template-columns:1fr}h1{font-size:32px}.output{min-height:420px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card header">
+      <div class="tag">📊 Gemini AI Presentation Tool</div>
+      <h1>Smart PPT Generator Pro v2</h1>
+      <p class="small">Paste article, journal text, or class material. AI will generate summary, PPT outline, speaker notes, and quiz questions.</p>
+      <span class="badge">No API key input box on the website</span>
+      <span class="warning">Demo version: API key is inside index.html</span>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Input</h2>
+        <label>Presentation Language</label>
+        <select id="language">
+          <option>English</option><option>Indonesian</option><option>Traditional Chinese</option><option>Simple Chinese speaking style</option>
+        </select>
+        <label>Number of Slides</label>
+        <select id="slides"><option>5</option><option selected>7</option><option>10</option><option>12</option></select>
+        <label>Output Type</label>
+        <div class="mode">
+          <label><input type="checkbox" id="summary" checked /> Summary</label>
+          <label><input type="checkbox" id="outline" checked /> PPT Outline</label>
+          <label><input type="checkbox" id="notes" checked /> Speaker Notes</label>
+          <label><input type="checkbox" id="quiz" checked /> Quiz</label>
+        </div>
+        <label>Paste Material</label>
+        <textarea id="material" placeholder="Paste journal/article/PPT text here..."></textarea>
+        <div class="buttons">
+          <button id="generateBtn" onclick="generatePPT()">Generate</button>
+          <button class="secondary" onclick="copyOutput()">Copy Output</button>
+          <button class="danger" onclick="clearAll()">Clear</button>
+        </div>
+        <div class="notice" id="notice"></div>
+      </section>
+      <section class="card">
+        <h2>AI Result</h2>
+        <div class="output" id="output">Your result will appear here...</div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // GANTI BARIS INI DENGAN API KEY KAMU. Jangan kirim API key ke ChatGPT.
+    const GEMINI_API_KEY = "PASTE_YOUR_GEMINI_API_KEY_HERE";
+
+    function $(id){return document.getElementById(id);}
+    function setNotice(text){$("notice").textContent=text||"";}
+    function getOutputs(){
+      const items=[];
+      if($("summary").checked)items.push("Summary");
+      if($("outline").checked)items.push("PPT Outline");
+      if($("notes").checked)items.push("Speaker Notes");
+      if($("quiz").checked)items.push("Quiz");
+      return items;
+    }
+    function cleanMarkdown(text){return text.replace(/^```[a-z]*\n?/i,"").replace(/```$/i,"").trim();}
+    async function generatePPT(){
+      const material=$("material").value.trim();
+      const language=$("language").value;
+      const slides=$("slides").value;
+      const outputs=getOutputs();
+
+      if(!GEMINI_API_KEY || GEMINI_API_KEY==="PASTE_YOUR_GEMINI_API_KEY_HERE"){setNotice("Gemini API key has not been added in index.html.");return;}
+      if(!material){setNotice("Please paste your material first.");return;}
+      if(outputs.length===0){setNotice("Please choose at least one output type.");return;}
+
+      $("generateBtn").disabled=true;
+      $("generateBtn").textContent="Generating...";
+      $("output").textContent="AI is generating your presentation content...";
+      setNotice("");
+
+      const prompt = `You are Smart PPT Generator AI.
+
+Task:
+Create presentation content from the material below.
+
+Language:
+${language}
+
+Number of slides:
+${slides}
+
+Output needed:
+${outputs.join(", ")}
+
+Rules:
+- Make the answer clear, structured, and ready to copy into PowerPoint.
+- Use simple academic language.
+- Do not invent unsupported facts.
+- If the material is unclear or incomplete, say it briefly.
+- For PPT Outline, create slide-by-slide content.
+- Each slide must include:
+  1. Slide Title
+  2. Bullet Points
+- If Speaker Notes is requested, write notes under each slide.
+- If Quiz is requested, create 5 multiple choice questions with answers.
+- Make it suitable for student presentation.
+
+Material:
+${material}`;
+
+      try{
+        const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="+encodeURIComponent(GEMINI_API_KEY),{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.7}})
+        });
+        const data=await response.json();
+        if(!response.ok){throw new Error(data.error?.message||"Gemini API error.");}
+        const text=data.candidates?.[0]?.content?.parts?.[0]?.text||"No result.";
+        $("output").textContent=cleanMarkdown(text);
+        setNotice("Done.");
+      }catch(error){
+        $("output").textContent="Failed to generate. Please check API key or internet connection.";
+        setNotice(error.message||"Something went wrong.");
+      }finally{
+        $("generateBtn").disabled=false;
+        $("generateBtn").textContent="Generate";
+      }
+    }
+    async function copyOutput(){
+      try{await navigator.clipboard.writeText($("output").textContent);setNotice("Output copied.");}
+      catch{setNotice("Could not copy. Please select and copy manually.");}
+    }
+    function clearAll(){
+      $("material").value="";
+      $("output").textContent="Your result will appear here...";
+      setNotice("Cleared.");
+    }
+  </script>
+</body>
+</html>
